@@ -204,6 +204,12 @@ function ConnectForm({ info, onEnter }: Props & { info: LaunchInfo }) {
   );
 }
 
+/** A link to a closed section opens it before the browser scrolls there. */
+function reveal(id: string) {
+  const el = document.getElementById(id);
+  if (el instanceof HTMLDetailsElement) el.open = true;
+}
+
 export default function Launch({ onEnter }: Props) {
   const [info, setInfo] = useState<LaunchInfo | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -239,12 +245,12 @@ export default function Launch({ onEnter }: Props) {
         <div className="wrap">
           <span className="brand">Sentinel<span>SQL</span></span>
           <nav className="nav-links" aria-label="On this page">
+            <a className="nav-try" href="#try">Try it</a>
             <a href="#how">How it works</a>
-            <a href="#try">Try it</a>
             <a href="#mcp">Test with an agent</a>
             <a href="#self-host">Run it yourself</a>
           </nav>
-          <a className="nav-quiet" href="#token">Sign in</a>
+          <a className="nav-quiet" href="#token" onClick={() => reveal("token")}>Sign in</a>
         </div>
       </header>
 
@@ -253,8 +259,7 @@ export default function Launch({ onEnter }: Props) {
           <div>
             <h1>Let people and AI agents query your database without leaking it</h1>
             <p className="hero-sub">
-              SentinelSQL sits between a question and your data. It writes the SQL, checks it against a policy, holds sensitive queries
-              for a human reviewer, masks personal data in the answer and records every decision in a tamper-evident log.
+              SentinelSQL writes the SQL, checks it against your rules, and hides personal data before anyone sees it.
             </p>
             <div className="hero-actions">
               {oneClick ? (
@@ -263,128 +268,112 @@ export default function Launch({ onEnter }: Props) {
                   <Icon name="arrow-right" />
                 </button>
               ) : (
-                <a className="btn btn-primary btn-lg" href="#token">Sign in with a token</a>
+                <a className="btn btn-primary btn-lg" href="#token" onClick={() => reveal("token")}>Sign in with a token</a>
               )}
-              {canConnect && <a className="btn btn-lg" href="#connect">Connect your database</a>}
+              {canConnect && <a className="btn btn-lg" href="#connect" onClick={() => reveal("connect")}>Connect your database</a>}
             </div>
-            {oneClick && <p className="hero-note muted small">No account and no access code. It opens straight into the app.</p>}
+            {oneClick && <p className="hero-note muted small">No account and no access code.</p>}
             {error && <p className="hero-note text-bad" role="alert">{error}</p>}
           </div>
           <Preview />
         </section>
 
+        <section className="wrap" id="try">
+          <div className="try-band">
+            <div>
+              <h2 className="band-title">Try it now</h2>
+              <p className="band-sub">
+                A made-up company{tables ? ` with ${tables} tables` : ""}: customers, orders, products, staff and finance.
+              </p>
+            </div>
+
+            {loaded && oneClick && (
+              <div className="actions try-actions">
+                <button className="btn btn-primary btn-lg" onClick={() => enter("employee")} disabled={entering !== null}>
+                  {entering === "employee" ? "Opening…" : "Enter as employee"}
+                  <Icon name="arrow-right" />
+                </button>
+                {canReview && (
+                  <button className="btn btn-lg" onClick={() => enter("admin")} disabled={entering !== null}>
+                    {entering === "admin" ? "Opening…" : "Enter as reviewer"}
+                  </button>
+                )}
+              </div>
+            )}
+            {loaded && !oneClick && (
+              <p className="muted">This server needs an access token from its administrator. Sign in below, or run your own copy.</p>
+            )}
+
+            <div>
+              <span className="label">Questions to ask</span>
+              <ul className="plain-list">
+                {SAMPLE_QUESTIONS.map((item) => (
+                  <li key={item.q}>
+                    <span>{item.q}</span>
+                    <Verdict tone={item.tone}>{item.outcome}</Verdict>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {info?.limits && (
+              <p className="muted small">
+                Shared demo: {info.limits.rate_per_minute} questions a minute, {info.limits.remaining_today} of {info.limits.daily_cap} left today.
+              </p>
+            )}
+
+            {oneClick ? (
+              <details className="muted small" id="token">
+                <summary>Have an access token instead?</summary>
+                <div className="fold-body"><TokenForm onEnter={onEnter} /></div>
+              </details>
+            ) : (
+              <div id="token">{loaded && <TokenForm onEnter={onEnter} />}</div>
+            )}
+          </div>
+
+          {info && canConnect ? (
+            <details className="fold" id="connect">
+              <summary>Or use your own PostgreSQL or MySQL database</summary>
+              <div className="fold-body fold-narrow">
+                <p className="muted">You get a private workspace with its own review queue and audit log.</p>
+                <ConnectForm info={info} onEnter={onEnter} />
+              </div>
+            </details>
+          ) : (
+            loaded && (
+              <p className="muted small fold-note">
+                Connecting your own database is switched off on this server. To do it, <a href="#self-host">run SentinelSQL yourself</a>.
+              </p>
+            )
+          )}
+        </section>
+
         <section className="band" id="how">
           <div className="wrap">
             <div className="band-head">
-              <h2 className="band-title">One path for every query</h2>
-              <p className="band-sub">A person's question and an agent's SQL go through the same four steps, so a rule fixed once applies to both.</p>
+              <h2 className="band-title">How it works</h2>
+              <p className="band-sub">People and AI agents go through the same four steps.</p>
             </div>
             <div className="steps">
               <div className="step">
                 <span className="meta step-n">01</span>
                 <h3>Ask</h3>
-                <p>A question in plain English, or SQL that an AI agent submits over MCP. The model writes the query from your schema and glossary.</p>
+                <p>A question in plain English, or SQL from an AI agent.</p>
               </div>
               <div className="step">
                 <span className="meta step-n">02</span>
                 <h3>Check</h3>
-                <p>The SQL is parsed into a syntax tree and judged by policy: one read-only statement, no blocked functions, a row limit on everything.</p>
+                <p>Only a single read-only query with a row limit gets through.</p>
               </div>
               <div className="step">
                 <span className="meta step-n">03</span>
                 <h3>Hold or run</h3>
-                <p>Queries on sensitive tables wait for a reviewer, who cannot be the person who asked. The rest run read-only with a timeout.</p>
+                <p>Sensitive tables wait for a second person to approve.</p>
               </div>
               <div className="step">
                 <span className="meta step-n">04</span>
                 <h3>Mask and record</h3>
-                <p>Emails, SSNs, card numbers and salaries are masked in the result, and every decision lands in a hash-chained audit log.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="band" id="try">
-          <div className="wrap">
-            <div className="band-head">
-              <h2 className="band-title">Two ways to try it</h2>
-              <p className="band-sub">Start on the sample company to see every behaviour in five minutes, or point it at a database of your own.</p>
-            </div>
-            <div className="try-grid">
-              <div className="card try-card">
-                <div>
-                  <span className="meta try-kicker">Option 1</span>
-                  <h3>The sample database</h3>
-                  <p className="muted" style={{ marginTop: 8 }}>
-                    A synthetic company{tables ? ` in ${tables} tables` : ""}: customers, orders, products, staff and finance. Staff and salary
-                    tables are marked sensitive, so you can watch a query being held and then approve it yourself as the reviewer.
-                  </p>
-                </div>
-                {loaded && oneClick && (
-                  <div className="actions">
-                    <button className="btn btn-primary btn-lg" onClick={() => enter("employee")} disabled={entering !== null}>
-                      {entering === "employee" ? "Opening…" : "Enter as employee"}
-                    </button>
-                    {canReview && (
-                      <button className="btn btn-lg" onClick={() => enter("admin")} disabled={entering !== null}>
-                        {entering === "admin" ? "Opening…" : "Enter as reviewer"}
-                      </button>
-                    )}
-                  </div>
-                )}
-                {loaded && !oneClick && (
-                  <p className="muted">This server needs an access token from its administrator. Sign in below, or run your own copy to try the sample.</p>
-                )}
-                <div>
-                  <span className="label">Questions to ask, and what each one shows</span>
-                  <ul className="plain-list">
-                    {SAMPLE_QUESTIONS.map((item) => (
-                      <li key={item.q}>
-                        <span>{item.q}</span>
-                        <Verdict tone={item.tone}>{item.outcome}</Verdict>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <ul className="notes">
-                  <li>The employee asks; the reviewer sees the queue, the audit log and timings. Switch roles any time from the top bar.</li>
-                  {info?.limits && (
-                    <li>
-                      Shared demo limits: {info.limits.rate_per_minute} questions a minute each, {info.limits.remaining_today} of {info.limits.daily_cap} left
-                      today for everyone. Repeated questions are answered from the cache and do not count.
-                    </li>
-                  )}
-                </ul>
-                <div id="token" style={{ scrollMarginTop: 80 }}>
-                  {oneClick ? (
-                    <details className="muted small">
-                      <summary style={{ cursor: "pointer" }}>Have an access token instead?</summary>
-                      <div style={{ marginTop: 12 }}><TokenForm onEnter={onEnter} /></div>
-                    </details>
-                  ) : (
-                    loaded && <TokenForm onEnter={onEnter} />
-                  )}
-                </div>
-              </div>
-
-              <div className="card try-card" id="connect" style={{ scrollMarginTop: 80 }}>
-                <div>
-                  <span className="meta try-kicker">Option 2</span>
-                  <h3>Your own database</h3>
-                  <p className="muted" style={{ marginTop: 8 }}>
-                    Connect a PostgreSQL or MySQL database and ask it questions in a private workspace, with its own review queue and audit log.
-                  </p>
-                </div>
-                {info && canConnect ? (
-                  <ConnectForm info={info} onEnter={onEnter} />
-                ) : (
-                  loaded && (
-                    <p className="muted">
-                      Connecting from this page is switched off on this server. Run SentinelSQL yourself and set <code>DATABASE_URL</code> to
-                      your database: the steps are under <a href="#self-host">Run it yourself</a>.
-                    </p>
-                  )
-                )}
+                <p>Personal data is hidden and every decision is logged.</p>
               </div>
             </div>
           </div>
@@ -394,12 +383,12 @@ export default function Launch({ onEnter }: Props) {
           <div className="wrap">
             <div className="band-head">
               <h2 className="band-title">Test it as an AI agent</h2>
-              <p className="band-sub">
-                Agents reach the database through the Model Context Protocol. SentinelSQL is the server they talk to, so an agent that has
-                been tricked still cannot write, read a sensitive table unreviewed, or see unmasked personal data.
-              </p>
+              <p className="band-sub">Agents connect through the Model Context Protocol and get the same checks.</p>
             </div>
-            <McpGuide />
+            <details className="fold">
+              <summary>Show the setup commands</summary>
+              <div className="fold-body"><McpGuide /></div>
+            </details>
           </div>
         </section>
 
@@ -407,33 +396,36 @@ export default function Launch({ onEnter }: Props) {
           <div className="wrap">
             <div className="band-head">
               <h2 className="band-title">Run it yourself</h2>
-              <p className="band-sub">One container serves the API and this interface on port 8000. You need Docker and a Gemini API key.</p>
+              <p className="band-sub">One Docker container. You need a Gemini API key.</p>
             </div>
-            <div className="split">
-              <div className="guide">
-                <div>
-                  <span className="label">1. Get the code and a settings file</span>
-                  <CopyBlock label="clone commands" text={`git clone ${REPO}.git\ncd SentinelSQL\ncp .env.example .env`} />
+            <details className="fold">
+              <summary>Show the three steps</summary>
+              <div className="fold-body split">
+                <div className="guide">
+                  <div>
+                    <span className="label">1. Get the code and a settings file</span>
+                    <CopyBlock label="clone commands" text={`git clone ${REPO}.git\ncd SentinelSQL\ncp .env.example .env`} />
+                  </div>
+                  <div>
+                    <span className="label">2. Edit .env</span>
+                    <CopyBlock label="settings" text={`GEMINI_API_KEY="your key"\nAPP_ENV="dev"        # enter without a token, on your own machine only\n# DATABASE_URL="postgresql://user:password@host.docker.internal:5432/dbname"`} />
+                  </div>
+                  <div>
+                    <span className="label">3. Start it, then open http://localhost:8000</span>
+                    <CopyBlock label="start command" text="docker compose up --build" />
+                  </div>
                 </div>
-                <div>
-                  <span className="label">2. Edit .env</span>
-                  <CopyBlock label="settings" text={`GEMINI_API_KEY="your key"\nAPP_ENV="dev"        # enter without a token, on your own machine only\n# DATABASE_URL="postgresql://user:password@host.docker.internal:5432/dbname"`} />
-                </div>
-                <div>
-                  <span className="label">3. Start it, then open http://localhost:8000</span>
-                  <CopyBlock label="start command" text="docker compose up --build" />
+                <div className="guide">
+                  <h3>What the settings mean</h3>
+                  <ul className="notes">
+                    <li>Leave <code>DATABASE_URL</code> alone to use the sample database, or set it to your PostgreSQL or MySQL URL.</li>
+                    <li><code>APP_ENV="dev"</code> removes the token step. On anything other people can reach, leave it out and set <code>AUTH_TOKENS</code>.</li>
+                    <li>For a real database add <code>READONLY_DATABASE_URL</code> with a user that can only SELECT.</li>
+                    <li>Measured results and their limits are in the <a href={`${REPO}#benchmarks`}>README</a>.</li>
+                  </ul>
                 </div>
               </div>
-              <div className="guide">
-                <h3>What the settings mean</h3>
-                <ul className="notes" style={{ fontSize: 14 }}>
-                  <li>Leave <code>DATABASE_URL</code> alone to use the sample database, or set it to your PostgreSQL or MySQL URL. The SQL dialect is detected from it.</li>
-                  <li><code>APP_ENV="dev"</code> removes the token step. On anything other people can reach, leave it out and set <code>AUTH_TOKENS</code> instead.</li>
-                  <li>For a real database add <code>READONLY_DATABASE_URL</code> with a user that can only SELECT.</li>
-                  <li>Measured results, their method and their limits are in the <a href={`${REPO}#benchmarks`}>README</a>.</li>
-                </ul>
-              </div>
-            </div>
+            </details>
           </div>
         </section>
       </main>

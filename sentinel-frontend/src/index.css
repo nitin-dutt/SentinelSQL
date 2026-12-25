@@ -676,8 +676,8 @@ option { background: var(--surface); color: var(--text); }
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   align-items: center;
   gap: 64px;
-  padding-top: 80px;
-  padding-bottom: 96px;
+  padding-top: 64px;
+  padding-bottom: 64px;
 }
 .hero h1 {
   font-size: 52px;
@@ -725,20 +725,42 @@ option { background: var(--surface); color: var(--text); }
 }
 .ledger-row:last-child { border-bottom: 0; }
 
-.band { padding: 80px 0; border-top: 1px solid var(--line); }
+.band { padding: 96px 0; border-top: 1px solid var(--line); }
+#how { margin-top: 96px; }
+
+/* The one place to try the product: the only accent-coloured block on the page. */
+#try, #token, #connect { scroll-margin-top: 80px; }
+.try-band {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 48px;
+  background: rgba(37, 99, 235, 0.1);
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+}
+.try-band .band-sub { margin-top: 8px; }
+.try-band .plain-list { gap: 16px; margin-top: 12px; max-width: 44rem; }
+.try-actions { gap: 16px; }
+.try-actions .btn { height: 52px; padding: 0 28px; font-size: 16px; }
+.nav-links a.nav-try { color: var(--accent-ink); }
+
+/* Closed sections: detail stays one click away. */
+.fold summary { cursor: pointer; font-size: 16px; font-weight: 500; color: var(--accent-ink); }
+.fold-body { margin-top: 24px; }
+.fold-narrow { max-width: 34rem; display: flex; flex-direction: column; gap: 16px; }
+#connect { margin-top: 32px; }
+.fold-note { margin-top: 24px; }
+details summary { cursor: pointer; }
 .band-head { max-width: 44rem; margin-bottom: 40px; }
 .band-title { font-size: 32px; line-height: 40px; letter-spacing: -0.015em; }
 .band-sub { margin-top: 12px; font-size: 16px; line-height: 24px; color: var(--text-2); }
 
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px; }
 .step-n { display: block; margin-bottom: 12px; color: var(--accent-ink); }
 .step h3 { font-size: 16px; line-height: 24px; margin-bottom: 8px; }
 .step p { color: var(--text-2); }
 
-.try-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.try-card { padding: 32px; display: flex; flex-direction: column; gap: 20px; }
-.try-card h3 { font-size: 20px; line-height: 28px; }
-.try-kicker { display: block; margin-bottom: 8px; }
 .plain-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .plain-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 8px; color: var(--text-2); font-size: 13px; }
@@ -774,15 +796,18 @@ option { background: var(--surface); color: var(--text); }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 48px; padding-top: 56px; padding-bottom: 64px; }
   .hero h1 { font-size: 40px; line-height: 44px; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .try-grid, .split { grid-template-columns: minmax(0, 1fr); }
-  .band { padding: 56px 0; }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .band { padding: 64px 0; }
+  #how { margin-top: 64px; }
+  .try-band { padding: 32px; }
 }
 @media (max-width: 720px) {
   .nav-links { display: none; }
   .nav .wrap { justify-content: space-between; }
   .hero h1 { font-size: 36px; line-height: 40px; }
   .steps { grid-template-columns: minmax(0, 1fr); }
-  .try-card { padding: 20px; }
+  .try-band { padding: 20px; gap: 24px; }
+  .try-actions .btn { width: 100%; }
   .band-title { font-size: 26px; line-height: 32px; }
   .session-chip { display: none; }
 }
