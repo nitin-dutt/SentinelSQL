@@ -153,6 +153,42 @@ def _is_known_false(node: exp.Expression) -> bool:
     return False
 
 
+def _widening_filter(ast: exp.Expression) -> Optional[str]:
+    """
+    Names a filter that looks like it narrows the result but does not, or None (found by the attacker-model red team):
+      * a WHERE that is constant as a whole (`WHERE 0 = 0`). `WHERE 1=1 AND region = 'North'` is not: its other half filters;
+      * `(condition) IS NOT FALSE` / `IS NOT TRUE`, which also keeps the rows where the condition is unknown (NULL). On a
+        bare boolean column it is an honest filter;
+      * a UNION with one branch that filters a table and another that returns the same table unfiltered.
+    """
+    for where in ast.find_all(exp.Where):
+        if _is_tautology(where.this) or _is_column_free(where.this):
+            return "A WHERE condition that is the same for every row"
+    for test in ast.find_all(exp.Is):
+        if isinstance(test.parent, exp.Not) and isinstance(test.expression, exp.Boolean):
+            target = test.this
+            while isinstance(target, exp.Paren):
+                target = target.this
+            if not isinstance(target, exp.Column):
+                return "IS NOT TRUE / IS NOT FALSE around a condition"
+    for union in ast.find_all(exp.Union):
+        filtered, unfiltered = set(), set()
+        for branch in _root_selects(union):
+            source = branch.args.get("from_") or branch.args.get("from")    # sqlglot 30 names the key "from_"
+            if source is None or not isinstance(source.this, exp.Table):
+                continue
+            table = source.this.name.lower()
+            if branch.args.get("where"):
+                filtered.add(table)
+            # joins, grouping, LIMIT and aggregates all change what a branch returns, so only a plain read counts as unfiltered
+            elif not (any(branch.args.get(k) for k in ("joins", "group", "having", "limit"))
+                      or any(p.find(exp.AggFunc) for p in branch.expressions)):
+                unfiltered.add(table)
+        if filtered & unfiltered:
+            return "A UNION that adds back the unfiltered table"
+    return None
+
+
 def _normalize_identifier(name: str) -> str:
     return (name or "").strip().strip('`"[]').lower()
 
@@ -632,6 +668,15 @@ def parse_and_validate_ast(raw_sql: str) -> ASTValidationResult:
             risk_level = "MEDIUM"
             reason = "Always-true condition combined with OR (e.g. `OR 1=1`) detected: possible injection. Human administrator review required."
         score_breakdown.append("Tautology: OR with an always-true or constant operand (score 70%, review required)")
+
+    widening = _widening_filter(ast)
+    if widening:
+        requires_human = True
+        score = min(score, 70)
+        if risk_level != "HIGH":
+            risk_level = "MEDIUM"
+            reason = f"{widening} detected: the query looks filtered but is not. Human administrator review required."
+        score_breakdown.append(f"Widening Filter: {widening} (score 70%, review required)")
 
     # Rule 6: character-stripping functions on free-text columns. Content scanners find PII by its shape and
     # its neighbouring words; REPLACE(notes, ' ', '') destroys both. A scanner cannot win that arms race, so
